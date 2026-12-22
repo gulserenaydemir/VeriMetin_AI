@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriMetin AI — AI Tespit, Perplexity, Atıf &amp; RAG</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo-mark">V</div>
+      <div>
+        <div class="brand-title">VeriMetin AI</div>
+        <div class="brand-sub">AI Metin Analizi · Perplexity · CrossRef Atıf &amp; Hafif RAG</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="enginePill" class="pill"><span id="engineDot" class="dot"></span><span id="engineText">Bağlanıyor...</span></span>
+      <button id="themeBtn" class="btn-ghost btn-sm" type="button">Koyu Tema</button>
+      <button id="openSettingsBtn" class="btn-ghost btn-sm" type="button">⚙ Yönetici Ayarları</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="card input-card">
+    <div class="samples-bar">
+      <span class="tiny" style="font-weight:700;">Örnek Metinler:</span>
+      <button type="button" class="btn-ghost btn-sm" id="sampleTrBtn">Akademik Metin (TR)</button>
+      <button type="button" class="btn-ghost btn-sm" id="sampleEnBtn">İngilizce Metin (EN)</button>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab active" data-tab="textTab">Metin Yapıştır</button>
+      <button type="button" class="tab" data-tab="pdfTab">Çoklu PDF Yükle</button>
+      <button type="button" class="tab" data-tab="compareTab">İki Metin Karşılaştır</button>
+    </div>
+
+    <div id="textTab">
+      <textarea id="inputText" placeholder="Analiz edilecek Türkçe veya İngilizce metni buraya yapıştırın..."></textarea>
+      <div class="counter-row">
+        <span>Kelime: <strong id="wcVal">0</strong> / <span id="wcLimit">5000</span> · Karakter: <span id="ccVal">0</span></span>
+        <span>Tahmini okuma: <span id="readTimeVal">0</span> dk · Hassasiyet: <strong id="sensBadgeTxt">Dengeli</strong></span>
+      </div>
+    </div>
+
+    <div id="pdfTab" style="display:none;">
+      <div id="dropzone" class="dropzone">
+        <div style="font-weight:700; margin-bottom:4px;">PDF dosyalarını buraya sürükleyip bırakın veya seçin</div>
+        <div class="muted">Aynı anda en fazla <strong id="fileLimitTxt">5</strong> adet PDF (her biri maks. <strong id="pdfWordLimitTxt">5000</strong> kelime)</div>
+        <input type="file" id="pdfFiles" accept=".pdf,application/pdf" multiple style="display:none;" />
+        <div style="margin-top:12px;">
+          <button type="button" class="btn-ghost btn-sm" id="pickFilesBtn">Dosya Seç</button>
+        </div>
+      </div>
+      <div id="fileChips" class="file-chips"></div>
+      <div class="tiny" style="margin-top:8px;">İpucu: Birden fazla PDF yüklendiğinde diğer PDF cümleleri yerel RAG doğrulama havuzuna otomatik eklenir.</div>
+    </div>
+
+    <div id="compareTab" style="display:none;">
+      <div class="compare-grid">
+        <div>
+          <label for="cmpLabelA" style="margin-top:0;">Metin A Başlığı</label>
+          <input type="text" id="cmpLabelA" value="Metin A" />
+          <textarea id="cmpTextA" style="margin-top:8px; min-height:155px;" placeholder="İlk metni yapıştırın..."></textarea>
+          <div class="counter-row"><span id="cmpCountA">Kelime: 0</span></div>
+        </div>
+        <div>
+          <label for="cmpLabelB" style="margin-top:0;">Metin B Başlığı</label>
+          <input type="text" id="cmpLabelB" value="Metin B" />
+          <textarea id="cmpTextB" style="margin-top:8px; min-height:155px;" placeholder="Karşılaştırılacak ikinci metni yapıştırın..."></textarea>
+          <div class="counter-row"><span id="cmpCountB">Kelime: 0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button type="button" class="btn-primary" id="analyzeBtn">Analizi Başlat</button>
+      <button type="button" class="btn-ghost" id="clearBtn">Temizle</button>
+      <span id="statusTxt" class="muted"></span>
+    </div>
+    <div id="errorBox" class="alert error"></div>
+  </section>
+
+  <div id="resultsWrap" style="display:none;">
+    <section class="card">
+      <div class="card-head">
+        <h2>Analiz Özeti ve Skor Dökümü</h2>
+        <div class="top-actions no-print">
+          <button type="button" class="btn-ghost btn-sm" id="exportJsonBtn">JSON İndir</button>
+          <button type="button" class="btn-ghost btn-sm" id="exportCsvBtn">CSV İndir</button>
+          <button type="button" class="btn-ghost btn-sm" id="printBtn">PDF / Yazdır</button>
+        </div>
+      </div>
+      <div class="overview-grid">
+        <div class="gauge-box" id="gaugeBox"></div>
+        <div>
+          <div class="tiny" style="margin-bottom:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Bileşen Katkıları (Toplam Skora Etkisi)</div>
+          <div id="breakdownBox"></div>
+        </div>
+      </div>
+      <div id="langNotice" class="alert warn"></div>
+      <div id="engineNote" class="tiny" style="margin-top:10px;"></div>
+      <div id="summaryStats" class="stats-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Cümle Şüphe Akış Grafiği</h2>
+        <span class="tiny">Çubuğa tıklayarak o cümlenin ayrıntısını açabilirsiniz</span>
+      </div>
+      <div id="sentenceChartWrap" class="chart-wrap"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Cümle Bazlı Analiz ve Perplexity</h2>
+        <div id="sentFilters" class="filter-pills no-print">
+          <button type="button" class="fpill active" data-level="all">Tümü</button>
+          <button type="button" class="fpill" data-level="high">Yüksek</button>
+          <button type="button" class="fpill" data-level="medium">Orta</button>
+          <button type="button" class="fpill" data-level="low">Düşük</button>
+        </div>
+      </div>
+      <div id="highlightedText" style="line-height:1.95;"></div>
+      <div id="sentenceInspector" class="inspector">Detay görmek için vurgulanan cümlelerden veya grafikten bir seçim yapın.</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Atıf Doğrulama (CrossRef)</h2>
+        <div class="top-actions no-print" id="citBulkActions" style="display:none;">
+          <button type="button" class="btn-ghost btn-sm" id="copyAllApaBtn">Tüm APA Kopyala</button>
+          <button type="button" class="btn-ghost btn-sm" id="copyAllBibBtn">Tüm BibTeX Kopyala</button>
+        </div>
+      </div>
+      <div id="citationsSummary" class="filter-pills" style="margin-bottom:8px;"></div>
+      <div id="citationsBox"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Hafif RAG İçerik Eşleştirmesi (LLM'siz Kosinüs Benzerliği)</h2></div>
+      <div id="ragBox"></div>
+    </section>
+  </div>
+
+  <div id="compareWrap" style="display:none;">
+    <section class="card">
+      <div class="card-head">
+        <h2>İki Metin Karşılaştırma Sonucu</h2>
+        <span id="cmpVerdictBadge" class="badge b-info"></span>
+      </div>
+      <div class="stats-grid" id="cmpStats"></div>
+      <div style="margin-top:14px; overflow-x:auto;"><table id="cmpTable"></table></div>
+      <div style="margin-top:14px;">
+        <div class="tiny" style="font-weight:700;">Ortak Öne Çıkan Anahtar Kelimeler</div>
+        <div id="cmpKeywords" class="kw-chips"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card history-card">
+    <div class="card-head">
+      <h2>Son Analizler (SQLite)</h2>
+      <div class="top-actions">
+        <input type="text" id="historySearch" placeholder="Kaynak adına göre ara..." style="width:200px; padding:5px 10px; font-size:0.8rem;" />
+        <button type="button" class="btn-danger btn-sm" id="clearHistoryBtn">Geçmişi Temizle</button>
+      </div>
+    </div>
+    <div id="historyBox" class="muted" style="overflow-x:auto;">Kayıt yükleniyor...</div>
+  </section>
+
+  <p class="foot-note">VeriMetin AI, akademik ve genel kullanıma yönelik yardımcı bir analiz aracıdır; tek başına kesin yapay zeka veya intihal kanıtı yerine geçmez.</p>
+</main>
+
+<div id="drawerBackdrop" class="backdrop"></div>
+<aside id="settingsDrawer" class="drawer" aria-hidden="true">
+  <div class="card-head" style="margin-bottom:14px;">
+    <h2 style="font-size:1.08rem;">Yönetici Ayarları</h2>
+    <button type="button" class="btn-ghost btn-sm" id="closeSettingsBtn">Kapat ✕</button>
+  </div>
+  <p class="tiny" style="margin-top:0;">Bu limitler hem arayüzde hem FastAPI sunucusunda uygulanır ve SQLite veritabanına kaydedilir.</p>
+  <label for="maxFiles">Maksimum PDF Dosya Sayısı (1–20)</label>
+  <input type="number" id="maxFiles" min="1" max="20" value="5" />
+  <label for="maxWords">Belge Başı Kelime Sınırı (50–50.000)</label>
+  <input type="number" id="maxWords" min="50" max="50000" value="5000" />
+  <label for="sensitivity">Hassasiyet Modu</label>
+  <select id="sensitivity">
+    <option value="conservative">Muhafazakâr (-8 puan, daha az yanlış pozitif)</option>
+    <option value="balanced" selected>Dengeli (Varsayılan)</option>
+    <option value="sensitive">Hassas (+8 puan, şüpheli metne duyarlı)</option>
+  </select>
+  <div class="check-row">
+    <input type="checkbox" id="enableRag" checked />
+    <span>Hafif RAG içerik eşleştirmesini etkinleştir</span>
+  </div>
+  <button type="button" class="btn-primary" id="saveSettingsBtn" style="width:100%; margin-top:16px;">Ayarları Kaydet</button>
+  <div id="settingsMsg" class="alert"></div>
+  <div class="item-card" style="margin-top:18px;">
+    <div style="font-weight:700; font-size:0.82rem; margin-bottom:4px;">CrossRef İletişim Bilgisi</div>
+    <div class="tiny">Herkese açık arayüzde kullanıcı e-postası istenmez. Sunucu sahibi dilerse <code>CROSSREF_MAILTO</code> ortam değişkeniyle arka planda CrossRef <em>polite pool</em> e-postasını tanımlayabilir.</div>
+  </div>
+</aside>
+
+<div id="toast" class="toast"></div>
+<script src="app_render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
