@@ -4,6 +4,9 @@ import numpy as np
 import requests
 from typing import List, Optional
 
+HAS_TRANSFORMERS = True
+HAS_SENT_TRANSFORMERS = True
+
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 EMBED_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
