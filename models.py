@@ -26,22 +26,20 @@ class HybridAPIModels:
         self.emb_model = bool(GEMINI_API_KEY) or None
 
     def calc_perplexity(self, text: str, max_tokens: int = 512) -> Optional[float]:
-        """
-        Gerçek yerel GPT-2 perplexity yerine Gemini ile metnin
-        tahmin edilebilirliğini (10=çok AI benzeri, 120=çok insan benzeri)
-        sözde-perplexity (pseudo-PPL) olarak döndürür.
-        """
         if not GEMINI_API_KEY:
             self.ppl_error = "GEMINI_API_KEY ortam değişkeni tanımlı değil."
             return None
 
         short_text = text[: max_tokens * 4]
         prompt = (
-            "Sen bir AI metin dedektörüsün. Aşağıdaki metnin yapay zeka (LLM) "
-            "tarafından mı yoksa insan tarafından mı yazıldığını değerlendir. "
-            "detector.py formülüne uygun olarak SADECE 10 ile 120 arasında tek bir "
-            "ondalıklı sayı döndür (10-30 = çok yüksek AI olasılığı, "
-            "40-65 = karma, 70-120 = ağırlıklı insan). Açıklama yazma.\n\n"
+            "Sen uzman bir yapay zeka metin dedektörüsün. Aşağıdaki metni incele ve "
+            "yapay zeka (ChatGPT, Gemini, Claude vb.) tarafından üretilme olasılığını değerlendir. "
+            "Kurallar:\n"
+            "- Metin yapay zeka tarafından yazılmış gibi düzgün, yapılandırılmış, genel geçer ve "
+            "akıcı ise 12 ile 30 arasında bir sayı ver.\n"
+            "- Karma veya düzenlenmiş ise 35 ile 60 arasında bir sayı ver.\n"
+            "- Kesinlikle insan yazımı (kişisel üslup, doğal düzensizlikler) ise 70 ile 110 arasında bir sayı ver.\n"
+            "SADECE tek bir sayı döndür, başka hiçbir kelime veya noktalama yazma.\n\n"
             f"Metin:\n{short_text}"
         )
         try:
@@ -49,18 +47,32 @@ class HybridAPIModels:
                 f"{GENERATE_URL}?key={GEMINI_API_KEY}",
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"temperature": 0.0, "maxOutputTokens": 10},
+                    "generationConfig": {
+                        "temperature": 0.0,
+                        "maxOutputTokens": 64,
+                    },
                 },
-                timeout=12,
+                timeout=15,
             )
             if resp.status_code != 200:
-                self.ppl_error = f"API Hatası: HTTP {resp.status_code}"
+                self.ppl_error = f"API Hatası: HTTP {resp.status_code} - {resp.text[:100]}"
+                print("GEMINI PPL ERROR:", self.ppl_error)
                 return None
-            raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-            val = float("".join(c for c in raw if c.isdigit() or c == "."))
+
+            data = resp.json()
+            raw = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            import re
+            m = re.search(r"\d+(?:\.\d+)?", raw)
+            if not m:
+                self.ppl_error = f"Sayı bulunamadı: {raw[:60]}"
+                print("GEMINI PARSE ERROR:", self.ppl_error)
+                return None
+
+            val = float(m.group(0))
             return max(10.0, min(120.0, val))
         except Exception as exc:
-            self.ppl_error = str(exc)[:100]
+            self.ppl_error = str(exc)[:120]
+            print("GEMINI EXCEPTION:", self.ppl_error)
             return None
 
     def encode_texts(self, texts: List[str]) -> Optional[np.ndarray]:
