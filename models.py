@@ -22,6 +22,8 @@ class HybridAPIModels:
     def __init__(self):
         self.ppl_error: Optional[str] = None
         self.emb_error: Optional[str] = None
+        self.lm_model = bool(GEMINI_API_KEY) or None
+        self.emb_model = bool(GEMINI_API_KEY) or None
 
     def calc_perplexity(self, text: str, max_tokens: int = 512) -> Optional[float]:
         """
