@@ -1,3 +1,4 @@
+import os
 import re
 import math
 from pathlib import Path
@@ -12,7 +13,9 @@ from config_db import MAX_PPL_SENTENCES, PPL_MODEL_NAME
 from models import MODELS
 
 MODEL_PATH = Path(__file__).with_name("model.joblib")
-CLF = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
+# model.joblib yalnızca USE_LOCAL_CLASSIFIER=1 ise kullanılır; repoda kalmış bir dosya Gemini'yi ezmesin.
+USE_LOCAL_CLASSIFIER = os.getenv("USE_LOCAL_CLASSIFIER", "0") == "1"
+CLF = joblib.load(MODEL_PATH) if USE_LOCAL_CLASSIFIER and MODEL_PATH.exists() else None
 
 TR_ONLY_STOPWORDS = {
     "ve", "ile", "bir", "bu", "için", "gibi", "daha", "çok", "olan",
@@ -222,14 +225,15 @@ def detect_ai_signals(
             row["level"] = "none" if p is None else ("high" if p >= 80 else ("medium" if p >= 40 else "low"))
         bd = [{"key": "gemini", "label": "Gemini Tahmini (kesin değil)", "points": guess, "max": 100}]
     else:
-        ai_pct, label, confidence = 50.0, "Belirsiz (Gemini yanıt vermedi)", "Düşük / Belirsiz"
+        scoring_mode = "unavailable"
+        ai_pct, label, confidence = None, "Puan yok (Gemini yanıt vermedi)", "-"
         for row in scored_sentences:
             row["score"], row["level"] = None, "none"
-        bd = [{"key": "none", "label": "Gemini'den yanıt alınamadı", "points": 0, "max": 100}]
+        bd = [{"key": "none", "label": "Gemini'den yanıt alınamadı", "points": 0, "max": 100}]  # puan üretilmedi
 
     return {
         "ai_probability": ai_pct,
-        "human_probability": round(100.0 - ai_pct, 1),
+        "human_probability": None if ai_pct is None else round(100.0 - ai_pct, 1),
         "label": label,
         "confidence": confidence,
         "scoring_mode": scoring_mode,
