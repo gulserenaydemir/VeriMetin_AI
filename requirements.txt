@@ -4,3 +4,6 @@ pymupdf
 requests
 pydantic
 python-multipart
+numpy
+joblib
+scikit-learn==1.10.0
