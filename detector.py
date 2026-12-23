@@ -1,13 +1,18 @@
 import re
 import math
+from pathlib import Path
 from typing import Any, Dict, List
 
+import joblib
 import numpy as np
 import pymupdf
 from fastapi import HTTPException
 
 from config_db import MAX_PPL_SENTENCES, PPL_MODEL_NAME
 from models import MODELS
+
+MODEL_PATH = Path(__file__).with_name("model.joblib")
+CLF = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
 
 TR_ONLY_STOPWORDS = {
     "ve", "ile", "bir", "bu", "için", "gibi", "daha", "çok", "olan",
@@ -35,6 +40,9 @@ def tr_fold(text: str) -> str:
         "Ç": "c", "ç": "c",
     })
     return text.translate(trans).lower()
+
+
+TR_STOPWORDS = {tr_fold(w) for w in TR_STOPWORDS}
 
 
 def count_words(text: str) -> int:
@@ -191,6 +199,24 @@ def detect_ai_signals(
             "Türkçe odaklı testlerde PPL_MODEL_NAME ortam değişkeniyle Türkçe bir Causal LM deneyebilirsiniz."
         )
 
+    bd = None
+    if CLF is not None:
+        scoring_mode = "trained_classifier"
+        ai_pct = round(float(CLF.predict_proba([full_text])[0, 1]) * 100, 1)
+        for row in scored_sentences:
+            p = float(CLF.predict_proba([row["text"]])[0, 1])
+            row["score"] = round(p * 100, 1)
+            row["level"] = "high" if p >= 0.8 else ("medium" if p >= 0.5 else "low")
+        label = "AI Olasılığı Yüksek" if ai_pct >= 80 else ("Belirsiz" if ai_pct >= 40 else "İnsan Yazımına Yakın")
+        confidence = "Düşük / Belirsiz" if word_count < 80 else "Orta"
+        language_notice = None
+        bd = [{"key": "clf", "label": "Eğitilmiş Sınıflandırıcı", "points": ai_pct, "max": 100}]
+    elif doc_ppl is None:
+        ai_pct, label, confidence = 50.0, "Belirsiz (model yüklü değil)", "Düşük / Belirsiz"
+        for row in scored_sentences:
+            row["score"], row["level"] = 50.0, "medium"
+        bd = [{"key": "none", "label": "Model yok: tahmin yapılamıyor", "points": 0, "max": 100}]
+
     return {
         "ai_probability": ai_pct,
         "human_probability": round(100.0 - ai_pct, 1),
@@ -213,7 +239,7 @@ def detect_ai_signals(
         "marker_hits": marker_hits,
         "marker_rate_per_100w": round(marker_rate, 2),
         "sentence_count": len(sentence_records),
-        "breakdown": [
+        "breakdown": bd or [
             {"key": "ppl", "label": "Perplexity / Tahmin" if doc_ppl is not None else "Karakter Entropisi (Yedek)", "points": c_ppl, "max": 50},
             {"key": "burst", "label": "Burstiness (Cümle Ritmi)", "points": c_burst, "max": 22},
             {"key": "lex", "label": "Sözcük Çeşitliliği (TTR)", "points": c_lex, "max": 16},
