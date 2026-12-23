@@ -178,12 +178,13 @@ def api_analyze(
         else {"engine": "disabled", "note": "RAG ayarlardan kapatıldı.", "matches": []}
     )
 
-    record_history(
-        summary=", ".join(d["name"] for d in documents),
-        word_count=total_words, ai_score=detection["ai_probability"], label=detection["label"],
-        confidence=detection["confidence"], avg_ppl=detection["avg_perplexity"],
-        cit_total=len(citation_results), cit_ver=verified_count,
-    )
+    if detection["ai_probability"] is not None:
+        record_history(
+            summary=", ".join(d["name"] for d in documents),
+            word_count=total_words, ai_score=detection["ai_probability"], label=detection["label"],
+            confidence=detection["confidence"], avg_ppl=detection["avg_perplexity"],
+            cit_total=len(citation_results), cit_ver=verified_count,
+        )
 
     return {
         "analyzed_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
