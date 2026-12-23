@@ -85,20 +85,23 @@ function formatBibtex(c, idx) {
   return lines.join("\n");
 }
 
+const pctText = (v) => (v === null || v === undefined ? "—" : `%${v}`);
+
 function renderGauge(pct, label, confidence, humanPct) {
   const box = el("gaugeBox");
   box.textContent = "";
   const r = 74, cx = 95, cy = 92, len = Math.PI * r;
   const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-  const color = clamped >= 65 ? "#dc2626" : (clamped >= 38 ? "#d97706" : "#16a34a");
-  const bCls = clamped >= 65 ? "b-bad" : (clamped >= 38 ? "b-warn" : "b-ok");
+  const none = pct === null;
+  const color = clamped >= 80 ? "#dc2626" : (clamped >= 40 ? "#d97706" : "#16a34a");
+  const bCls = none ? "b-info" : (clamped >= 80 ? "b-bad" : (clamped >= 40 ? "b-warn" : "b-ok"));
   const svg = svgEl("svg", { viewBox: "0 0 190 108", width: "190", height: "108", style: "display:block; margin:0 auto;" });
   svg.appendChild(svgEl("path", { d: `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`, fill: "none", stroke: "var(--line)", "stroke-width": 14, "stroke-linecap": "round" }));
   svg.appendChild(svgEl("path", { d: `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`, fill: "none", stroke: color, "stroke-width": 14, "stroke-linecap": "round", "stroke-dasharray": len.toFixed(2), "stroke-dashoffset": (len * (1 - clamped / 100)).toFixed(2) }));
   const tVal = svgEl("text", { x: cx, y: 78, "text-anchor": "middle", fill: "var(--ink)", "font-size": 28, "font-weight": 800 });
-  tVal.textContent = `%${clamped}`; svg.appendChild(tVal);
+  tVal.textContent = none ? "—" : `%${clamped}`; svg.appendChild(tVal);
   const tSub = svgEl("text", { x: cx, y: 97, "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 });
-  tSub.textContent = `İnsan: %${humanPct}`; svg.appendChild(tSub);
+  tSub.textContent = `İnsan: ${pctText(humanPct)}`; svg.appendChild(tSub);
   box.appendChild(svg);
   box.appendChild(make("div", `badge ${bCls}`, label));
   box.appendChild(make("div", "tiny", `Güven: ${confidence}`)).style.marginTop = "6px";
@@ -272,8 +275,8 @@ function renderCompareView(data) {
   [
     ["Semantik Benzerlik", `%${s.semantic_pct}`, s.engine],
     ["Kelime Örtüşmesi (Jaccard)", `%${s.jaccard_pct}`, `${s.shared_keywords.length} ortak kelime`],
-    [`${data.a.label} AI Skoru`, `%${data.a.ai_probability}`, `${data.a.word_count} kelime`],
-    [`${data.b.label} AI Skoru`, `%${data.b.ai_probability}`, `${data.b.word_count} kelime`],
+    [`${data.a.label} AI Skoru`, pctText(data.a.ai_probability), `${data.a.word_count} kelime`],
+    [`${data.b.label} AI Skoru`, pctText(data.b.ai_probability), `${data.b.word_count} kelime`],
   ].forEach(([k, v, sub]) => {
     const t = make("div", "stat-tile");
     t.appendChild(make("div", "k", k)); t.appendChild(make("div", "v", v)); t.appendChild(make("div", "s", sub));
@@ -285,7 +288,7 @@ function renderCompareView(data) {
   th.appendChild(hr); tbl.appendChild(th);
   const tb = make("tbody");
   [
-    ["AI Olasılığı", `%${data.a.ai_probability}`, `%${data.b.ai_probability}`],
+    ["AI Olasılığı", pctText(data.a.ai_probability), pctText(data.b.ai_probability)],
     ["Güven Düzeyi", data.a.confidence, data.b.confidence],
     ["Burstiness", data.a.burstiness, data.b.burstiness],
     ["Sözcük Çeşitliliği (TTR)", data.a.lexical_ttr, data.b.lexical_ttr],
@@ -316,7 +319,7 @@ function renderHistoryTable(rows, query) {
     tr.appendChild(make("td", "", row.source_summary));
     tr.appendChild(make("td", "", String(row.word_count)));
     const aiTd = make("td");
-    aiTd.appendChild(make("span", `badge ${row.ai_score >= 65 ? "b-bad" : (row.ai_score >= 38 ? "b-warn" : "b-ok")}`, `%${row.ai_score}`));
+    aiTd.appendChild(make("span", `badge ${row.ai_score >= 80 ? "b-bad" : (row.ai_score >= 40 ? "b-warn" : "b-ok")}`, `%${row.ai_score}`));
     tr.appendChild(aiTd);
     tr.appendChild(make("td", "", `${row.citations_verified}/${row.citations_total}`));
     tbody.appendChild(tr);
