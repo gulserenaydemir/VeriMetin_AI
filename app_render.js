@@ -126,6 +126,10 @@ function renderSentenceChart(sentences, onSelect) {
   const wrap = el("sentenceChartWrap");
   wrap.textContent = "";
   const slice = (sentences || []).slice(0, 80);
+  const noScores = slice.every((s) => s.score === null);
+  wrap.closest(".card").style.display = noScores ? "none" : "";
+  el("sentFilters").style.display = noScores ? "none" : "";
+  if (noScores) return;
   if (!slice.length) return;
   const W = 720, H = 130, pL = 34, pR = 12, pT = 12, pB = 26, plotW = W - pL - pR, plotH = H - pT - pB;
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, style: "width:100%; height:130px; display:block;" });
@@ -160,7 +164,7 @@ function renderHighlightedSentences(sentences, filter, selectedId, onSelect) {
   filtered.forEach((s) => {
     const span = make("span", `sent sent-${s.level}${selectedId === s.id ? " selected" : ""}`, s.text + " ");
     span.dataset.sid = String(s.id);
-    span.title = `Puan: %${s.score} | PPL: ${s.perplexity ?? "-"} | Sayfa: ${s.page}`;
+    span.title = s.score === null ? `Sayfa: ${s.page}` : `Puan: %${s.score} | Sayfa: ${s.page}`;
     span.addEventListener("click", () => onSelect(s));
     hBox.appendChild(span);
   });
@@ -173,11 +177,12 @@ function renderResultsView(data, onSelectSentence) {
   renderGauge(d.ai_probability, d.label, d.confidence, d.human_probability);
   renderBreakdown(d.breakdown || []);
   showAlert("langNotice", d.language_notice || "", "warn");
-  el("engineNote").textContent = d.ppl_note ? `Bilgi: ${d.ppl_note}` : `Aktif PPL modeli: ${d.ppl_model || "istatistiksel yedek mod"}`;
+  const method = { gemini_judge: "Gemini tahmini", trained_classifier: "Eğitilmiş model" }[d.scoring_mode];
+  el("engineNote").textContent = method ? `Yöntem: ${method}` : `Bilgi: ${d.ppl_note || "Tahmin yapılamadı."}`;
 
   const stats = el("summaryStats"); stats.textContent = "";
   [
-    ["Ort. Perplexity", d.avg_perplexity !== null ? String(d.avg_perplexity) : "Yedek", d.scoring_mode],
+    ["Yöntem", method || "Yok", d.scoring_mode === "gemini_judge" ? "Cümle puanı verilmez" : ""],
     ["Burstiness", String(d.burstiness), `Ort. cümle: ${d.avg_sentence_len} kelime`],
     ["Sözcük Çeşitliliği", String(d.lexical_ttr), `Kalıp bağlaç: ${d.marker_hits} (${d.marker_rate_per_100w}/100k)`],
     ["Dil / Ek Çeşitliliği", lp.language_label || "-", `Sonek: ${lp.suffix_diversity ?? "-"} · Okuma: ${lp.reading_time_min ?? "-"} dk`],
@@ -269,8 +274,8 @@ function renderCompareView(data) {
   [
     ["Semantik Benzerlik", `%${s.semantic_pct}`, s.engine],
     ["Kelime Örtüşmesi (Jaccard)", `%${s.jaccard_pct}`, `${s.shared_keywords.length} ortak kelime`],
-    [`${data.a.label} AI Skoru`, `%${data.a.ai_probability}`, `PPL: ${data.a.avg_perplexity ?? "Yedek"}`],
-    [`${data.b.label} AI Skoru`, `%${data.b.ai_probability}`, `PPL: ${data.b.avg_perplexity ?? "Yedek"}`],
+    [`${data.a.label} AI Skoru`, `%${data.a.ai_probability}`, `${data.a.word_count} kelime`],
+    [`${data.b.label} AI Skoru`, `%${data.b.ai_probability}`, `${data.b.word_count} kelime`],
   ].forEach(([k, v, sub]) => {
     const t = make("div", "stat-tile");
     t.appendChild(make("div", "k", k)); t.appendChild(make("div", "v", v)); t.appendChild(make("div", "s", sub));
@@ -284,7 +289,6 @@ function renderCompareView(data) {
   [
     ["AI Olasılığı", `%${data.a.ai_probability}`, `%${data.b.ai_probability}`],
     ["Güven Düzeyi", data.a.confidence, data.b.confidence],
-    ["Ort. Perplexity", data.a.avg_perplexity ?? "Yedek", data.b.avg_perplexity ?? "Yedek"],
     ["Burstiness", data.a.burstiness, data.b.burstiness],
     ["Sözcük Çeşitliliği (TTR)", data.a.lexical_ttr, data.b.lexical_ttr],
     ["Kelime / Cümle", `${data.a.word_count} / ${data.a.sentence_count}`, `${data.b.word_count} / ${data.b.sentence_count}`],
@@ -305,7 +309,7 @@ function renderHistoryTable(rows, query) {
   const box = el("historyBox"); box.textContent = "";
   if (!filtered.length) { box.textContent = q ? "Aramayla eşleşen kayıt yok." : "Henüz analiz kaydı yok."; return; }
   const tbl = make("table"), thead = make("thead"), hr = make("tr");
-  ["Tarih", "Kaynak", "Kelime", "AI%", "Perplexity", "Atıf"].forEach((h) => hr.appendChild(make("th", "", h)));
+  ["Tarih", "Kaynak", "Kelime", "AI%", "Atıf"].forEach((h) => hr.appendChild(make("th", "", h)));
   thead.appendChild(hr); tbl.appendChild(thead);
   const tbody = make("tbody");
   filtered.slice(0, 12).forEach((row) => {
@@ -316,7 +320,6 @@ function renderHistoryTable(rows, query) {
     const aiTd = make("td");
     aiTd.appendChild(make("span", `badge ${row.ai_score >= 65 ? "b-bad" : (row.ai_score >= 38 ? "b-warn" : "b-ok")}`, `%${row.ai_score}`));
     tr.appendChild(aiTd);
-    tr.appendChild(make("td", "", row.avg_perplexity !== null && row.avg_perplexity !== undefined ? String(row.avg_perplexity) : "Yedek"));
     tr.appendChild(make("td", "", `${row.citations_verified}/${row.citations_total}`));
     tbody.appendChild(tr);
   });
