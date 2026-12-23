@@ -56,10 +56,11 @@ class HybridAPIModels:
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
                             "temperature": 0.0,
-                            "maxOutputTokens": 1024,
+                            "maxOutputTokens": 64,
+                            "thinkingConfig": {"thinkingBudget": 0},
                         },
                     },
-                    timeout=15,
+                    timeout=45,
                 )
                 if resp.status_code == 200:
                     data = resp.json()
