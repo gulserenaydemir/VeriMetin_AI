@@ -216,13 +216,13 @@ def detect_ai_signals(
         ai_pct, confidence, language_notice = guess, "Düşük / Belirsiz", None
         label = "AI Olasılığı Yüksek" if guess >= 80 else ("Belirsiz" if guess >= 40 else "İnsan Yazımına Yakın")
         for row in scored_sentences:
-            row["score"], row["level"] = 50.0, "medium"
+            row["score"], row["level"] = None, "none"
         bd = [{"key": "gemini", "label": "Gemini Tahmini (kesin değil)", "points": guess, "max": 100}]
     else:
-        ai_pct, label, confidence = 50.0, "Belirsiz (model yüklü değil)", "Düşük / Belirsiz"
+        ai_pct, label, confidence = 50.0, "Belirsiz (Gemini yanıt vermedi)", "Düşük / Belirsiz"
         for row in scored_sentences:
-            row["score"], row["level"] = 50.0, "medium"
-        bd = [{"key": "none", "label": "Model yok: tahmin yapılamıyor", "points": 0, "max": 100}]
+            row["score"], row["level"] = None, "none"
+        bd = [{"key": "none", "label": "Gemini'den yanıt alınamadı", "points": 0, "max": 100}]
 
     return {
         "ai_probability": ai_pct,
