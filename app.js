@@ -99,7 +99,7 @@ el("dropzone").addEventListener("drop", (e) => { e.preventDefault(); el("dropzon
 function handleSelectSentence(s) {
   selectedSentId = s.id;
   document.querySelectorAll("#highlightedText .sent").forEach((sp) => sp.classList.toggle("selected", sp.dataset.sid === String(s.id)));
-  el("sentenceInspector").textContent = `[${s.source} · s.${s.page}] Cümle #${s.id}  |  AI Şüphesi: %${s.score}  |  Perplexity: ${s.perplexity ?? "yedek/limit dışı"}  |  Kelime: ${s.word_count}`;
+  el("sentenceInspector").textContent = `[${s.source} · s.${s.page}] Cümle #${s.id}  |  ${s.score === null ? "Cümle puanı yok" : "AI Şüphesi: %" + s.score}  |  Kelime: ${s.word_count}`;
 }
 
 document.querySelectorAll("#sentFilters .fpill").forEach((btn) => {
@@ -113,8 +113,8 @@ document.querySelectorAll("#sentFilters .fpill").forEach((btn) => {
 async function loadHealth() {
   try {
     const h = await (await fetch("api/health")).json();
-    el("engineDot").className = "dot " + (h.transformers_installed ? "ok" : "warn");
-    el("engineText").textContent = `Canlı · ${h.transformers_installed ? h.ppl_model_name : "Yedek Mod"} · ${h.sentence_transformers_installed ? "Embedding" : "Kelime Benzerliği"}`;
+    el("engineDot").className = "dot " + (h.ppl_model_loaded ? "ok" : "warn");
+    el("engineText").textContent = `Canlı · ${h.ppl_model_loaded ? "Gemini" : "API anahtarı yok"} · ${h.sentence_transformers_installed ? "Embedding" : "Kelime Benzerliği"}`;
   } catch {
     el("engineDot").className = "dot warn";
     el("engineText").textContent = "Sunucuya ulaşılamadı";
@@ -175,7 +175,7 @@ el("exportCsvBtn").addEventListener("click", () => {
   if (!lastResult) return;
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const rows = [["Tip", "Kaynak", "Sayfa", "Puan/Durum", "Perplexity/Yil", "Metin/Baslik"]];
-  lastResult.detection.sentences.forEach((s) => rows.push(["CUMLE", s.source, s.page, `%${s.score}`, s.perplexity ?? "", s.text]));
+  lastResult.detection.sentences.forEach((s) => rows.push(["CUMLE", s.source, s.page, s.score === null ? "" : `%${s.score}`, s.perplexity ?? "", s.text]));
   lastResult.citations.items.forEach((c) => rows.push(["ATIF", c.raw, "", c.status, c.year || "", `${c.title || ""} ${c.doi || ""}`.trim()]));
   downloadFile("verimetin_rapor.csv", "\uFEFF" + rows.map((r) => r.map(esc).join(";")).join("\n"), "text/csv;charset=utf-8");
   showToast("CSV raporu indirildi");
