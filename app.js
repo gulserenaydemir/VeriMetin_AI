@@ -16,6 +16,11 @@ Kaynakça
   en: `Artificial intelligence plays a crucial role in modern digital transformation across multiple industries. Furthermore, machine learning models significantly improve efficiency by automating complex analytical tasks at scale. Additionally, organizations increasingly adopt data-driven strategies to enhance decision making and optimize operational performance. Moreover, it is important to note that responsible governance ensures transparency, fairness, and long-term reliability. In conclusion, the integration of intelligent systems continues to reshape how businesses operate and deliver value to society.`,
 };
 
+async function readJson(r) {
+  try { return await r.json(); }
+  catch { throw new Error(`Sunucu veri yerine hata sayfası döndürdü (HTTP ${r.status}). Bir dakika bekleyip tekrar deneyin.`); }
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   el("themeBtn").textContent = theme === "dark" ? "Açık Tema" : "Koyu Tema";
@@ -140,7 +145,7 @@ el("saveSettingsBtn").addEventListener("click", async () => {
         sensitivity: el("sensitivity").value, enable_rag: el("enableRag").checked,
       }),
     });
-    const data = await r.json();
+    const data = await readJson(r);
     if (!r.ok) throw new Error(data.detail || "Ayarlar kaydedilemedi.");
     activeLimits = data; updateCounters(); renderFileChips();
     showAlert("settingsMsg", "Ayarlar SQLite veritabanına kaydedildi.", "ok");
@@ -196,7 +201,7 @@ el("analyzeBtn").addEventListener("click", async () => {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text_a: ta, text_b: tb, label_a: el("cmpLabelA").value.trim() || "Metin A", label_b: el("cmpLabelB").value.trim() || "Metin B" }),
       });
-      const data = await r.json();
+      const data = await readJson(r);
       if (!r.ok) throw new Error(data.detail || `Hata (${r.status})`);
       renderCompareView(data); loadHealth(); el("statusTxt").textContent = "Karşılaştırma tamamlandı.";
     } catch (err) { showAlert("errorBox", err.message, "error"); el("statusTxt").textContent = ""; }
@@ -220,7 +225,7 @@ el("analyzeBtn").addEventListener("click", async () => {
   el("statusTxt").textContent = "Analiz ediliyor, lütfen bekleyin...";
   try {
     const r = await fetch("api/analyze", { method: "POST", body: fd });
-    const data = await r.json();
+    const data = await readJson(r);
     if (!r.ok) throw new Error(data.detail || `Sunucu hatası (${r.status})`);
     lastResult = data; selectedSentId = null; currentSentFilter = "all";
     document.querySelectorAll("#sentFilters .fpill").forEach((b) => b.classList.toggle("active", b.dataset.level === "all"));
