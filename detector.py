@@ -211,12 +211,15 @@ def detect_ai_signals(
         confidence = "Düşük / Belirsiz" if word_count < 80 else "Orta"
         language_notice = None
         bd = [{"key": "clf", "label": "Eğitilmiş Sınıflandırıcı", "points": ai_pct, "max": 100}]
-    elif (guess := MODELS.judge(full_text)) is not None:
+    elif (result := MODELS.judge(full_text, [r["text"] for r in scored_sentences])) is not None:
+        guess, per_sentence = result
         scoring_mode = "gemini_judge"
         ai_pct, confidence, language_notice = guess, "Düşük / Belirsiz", None
         label = "AI Olasılığı Yüksek" if guess >= 80 else ("Belirsiz" if guess >= 40 else "İnsan Yazımına Yakın")
         for row in scored_sentences:
-            row["score"], row["level"] = None, "none"
+            p = per_sentence.get(row["id"])
+            row["score"] = p
+            row["level"] = "none" if p is None else ("high" if p >= 80 else ("medium" if p >= 40 else "low"))
         bd = [{"key": "gemini", "label": "Gemini Tahmini (kesin değil)", "points": guess, "max": 100}]
     else:
         ai_pct, label, confidence = 50.0, "Belirsiz (Gemini yanıt vermedi)", "Düşük / Belirsiz"
