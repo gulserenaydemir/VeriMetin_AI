@@ -1,5 +1,5 @@
 import os
-import json
+import re
 import numpy as np
 import requests
 from typing import List, Optional
@@ -12,10 +12,11 @@ EMBED_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "text-embedding-004:batchEmbedContents"
 )
-GENERATE_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    "gemini-2.0-flash:generateContent"
-)
+GENERATE_MODELS = [
+    "gemini-4-hydrogen",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+]
 
 
 class HybridAPIModels:
@@ -43,33 +44,40 @@ class HybridAPIModels:
             f"Metin:\n{short_text}"
         )
         try:
-            resp = requests.post(
-                f"{GENERATE_URL}?key={GEMINI_API_KEY}",
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "temperature": 0.0,
-                        "maxOutputTokens": 64,
+            last_error = ""
+            for model_name in GENERATE_MODELS:
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model_name}:generateContent?key={GEMINI_API_KEY}"
+                )
+                resp = requests.post(
+                    url,
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "temperature": 0.0,
+                            "maxOutputTokens": 64,
+                        },
                     },
-                },
-                timeout=15,
-            )
-            if resp.status_code != 200:
-                self.ppl_error = f"API Hatası: HTTP {resp.status_code} - {resp.text[:100]}"
-                print("GEMINI PPL ERROR:", self.ppl_error)
-                return None
+                    timeout=15,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    raw = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                    m = re.search(r"\d+(?:\.\d+)?", raw)
+                    if not m:
+                        self.ppl_error = f"Sayı bulunamadı ({model_name}): {raw[:60]}"
+                        print("GEMINI PARSE ERROR:", self.ppl_error)
+                        return None
+                    val = float(m.group(0))
+                    print(f"GEMINI OK ({model_name}): {val}")
+                    return max(10.0, min(120.0, val))
+                else:
+                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:100]}"
+                    print("GEMINI MODEL SKIP:", last_error)
 
-            data = resp.json()
-            raw = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            import re
-            m = re.search(r"\d+(?:\.\d+)?", raw)
-            if not m:
-                self.ppl_error = f"Sayı bulunamadı: {raw[:60]}"
-                print("GEMINI PARSE ERROR:", self.ppl_error)
-                return None
-
-            val = float(m.group(0))
-            return max(10.0, min(120.0, val))
+            self.ppl_error = f"Hiçbir model çalışmadı: {last_error}"
+            return None
         except Exception as exc:
             self.ppl_error = str(exc)[:120]
             print("GEMINI EXCEPTION:", self.ppl_error)
