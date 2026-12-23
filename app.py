@@ -111,7 +111,7 @@ def api_clear_history() -> Dict[str, Any]:
 
 
 @app.post("/api/analyze")
-async def api_analyze(
+def api_analyze(
     text: str = Form(default=""),
     files: List[UploadFile] = File(default=[]),
 ) -> Dict[str, Any]:
@@ -138,7 +138,7 @@ async def api_analyze(
     for f in real_files:
         if not f.filename.lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail=f"Sadece PDF desteklenir: {f.filename}")
-        raw_bytes = await f.read()
+        raw_bytes = f.file.read()
         if not raw_bytes:
             raise HTTPException(status_code=400, detail=f"Boş dosya: {f.filename}")
         if len(raw_bytes) > MAX_FILE_SIZE_MB * 1024 * 1024:
