@@ -148,7 +148,7 @@ def detect_ai_signals(
     marker_hits = sum(folded_full.count(m) for m in ai_markers)
     marker_rate = marker_hits / max(1.0, word_count / 100.0)
 
-    doc_ppl = MODELS.calc_perplexity(full_text)
+    doc_ppl = None  # Gemini perplexity vermez
     scoring_mode = "neural_perplexity" if doc_ppl is not None else "statistical_fallback"
     offset_pct = 8.0 if sensitivity == "sensitive" else (-8.0 if sensitivity == "conservative" else 0.0)
 
@@ -211,7 +211,14 @@ def detect_ai_signals(
         confidence = "Düşük / Belirsiz" if word_count < 80 else "Orta"
         language_notice = None
         bd = [{"key": "clf", "label": "Eğitilmiş Sınıflandırıcı", "points": ai_pct, "max": 100}]
-    elif doc_ppl is None:
+    elif (guess := MODELS.judge(full_text)) is not None:
+        scoring_mode = "gemini_judge"
+        ai_pct, confidence, language_notice = guess, "Düşük / Belirsiz", None
+        label = "AI Olasılığı Yüksek" if guess >= 80 else ("Belirsiz" if guess >= 40 else "İnsan Yazımına Yakın")
+        for row in scored_sentences:
+            row["score"], row["level"] = 50.0, "medium"
+        bd = [{"key": "gemini", "label": "Gemini Tahmini (kesin değil)", "points": guess, "max": 100}]
+    else:
         ai_pct, label, confidence = 50.0, "Belirsiz (model yüklü değil)", "Düşük / Belirsiz"
         for row in scored_sentences:
             row["score"], row["level"] = 50.0, "medium"
