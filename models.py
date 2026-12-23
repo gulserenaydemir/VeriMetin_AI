@@ -56,7 +56,7 @@ class HybridAPIModels:
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
                             "temperature": 0.0,
-                            "maxOutputTokens": 64,
+                            "maxOutputTokens": 1024,
                         },
                     },
                     timeout=15,
