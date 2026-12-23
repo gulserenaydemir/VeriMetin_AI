@@ -125,12 +125,11 @@ function renderBreakdown(breakdown) {
 function renderSentenceChart(sentences, onSelect) {
   const wrap = el("sentenceChartWrap");
   wrap.textContent = "";
-  const slice = (sentences || []).slice(0, 80);
-  const noScores = slice.every((s) => s.score === null);
+  const slice = (sentences || []).filter((s) => s.score !== null);
+  const noScores = !slice.length;
   wrap.closest(".card").style.display = noScores ? "none" : "";
   el("sentFilters").style.display = noScores ? "none" : "";
   if (noScores) return;
-  if (!slice.length) return;
   const W = 720, H = 130, pL = 34, pR = 12, pT = 12, pB = 26, plotW = W - pL - pR, plotH = H - pT - pB;
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, style: "width:100%; height:130px; display:block;" });
   [0, 50, 100].forEach((val) => {
@@ -139,21 +138,20 @@ function renderSentenceChart(sentences, onSelect) {
     const lbl = svgEl("text", { x: pL - 6, y: y + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 10 });
     lbl.textContent = `${val}%`; svg.appendChild(lbl);
   });
-  const step = plotW / slice.length, bw = Math.max(4, step - 3);
+  const step = plotW / slice.length, bw = Math.max(1, step * 0.8), every = slice.length <= 25 ? 1 : Math.ceil(slice.length / 20);
   slice.forEach((s, i) => {
     const h = Math.max(3, plotH * (Math.min(100, s.score) / 100));
     const x = pL + i * step + (step - bw) / 2, y = pT + plotH - h;
     const fill = s.level === "high" ? "#dc2626" : (s.level === "medium" ? "#d97706" : "#16a34a");
     const rect = svgEl("rect", { x: x.toFixed(1), y: y.toFixed(1), width: bw.toFixed(1), height: h.toFixed(1), rx: 3, fill, opacity: "0.85", style: "cursor:pointer;" });
-    const title = svgEl("title"); title.textContent = `Cümle #${s.id} · AI: %${s.score} · PPL: ${s.perplexity ?? "-"}`;
+    const title = svgEl("title"); title.textContent = `Cümle #${s.id} · AI: %${s.score}`;
     rect.appendChild(title); rect.addEventListener("click", () => onSelect(s)); svg.appendChild(rect);
-    if (slice.length <= 25 || i === 0 || (i + 1) % 10 === 0) {
+    if (i === 0 || (i + 1) % every === 0) {
       const xl = svgEl("text", { x: (x + bw / 2).toFixed(1), y: H - 8, "text-anchor": "middle", fill: "var(--muted)", "font-size": 10 });
       xl.textContent = `#${s.id}`; svg.appendChild(xl);
     }
   });
   wrap.appendChild(svg);
-  if (sentences.length > 80) wrap.appendChild(make("div", "tiny", `İlk 80 cümle gösteriliyor (toplam ${sentences.length}).`));
 }
 
 function renderHighlightedSentences(sentences, filter, selectedId, onSelect) {
@@ -182,7 +180,7 @@ function renderResultsView(data, onSelectSentence) {
 
   const stats = el("summaryStats"); stats.textContent = "";
   [
-    ["Yöntem", method || "Yok", d.scoring_mode === "gemini_judge" ? "Cümle puanı verilmez" : ""],
+    ["Yöntem", method || "Yok", d.scoring_mode === "gemini_judge" ? (d.sentences.some((s) => s.score !== null) ? "Cümle puanları kaba tahmindir" : "Cümle puanları alınamadı") : ""],
     ["Burstiness", String(d.burstiness), `Ort. cümle: ${d.avg_sentence_len} kelime`],
     ["Sözcük Çeşitliliği", String(d.lexical_ttr), `Kalıp bağlaç: ${d.marker_hits} (${d.marker_rate_per_100w}/100k)`],
     ["Dil / Ek Çeşitliliği", lp.language_label || "-", `Sonek: ${lp.suffix_diversity ?? "-"} · Okuma: ${lp.reading_time_min ?? "-"} dk`],
